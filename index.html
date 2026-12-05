@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>ExhibitBeam · Projection editor</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./src/ui/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <div><strong>ExhibitBeam</strong><span>Projection editor</span></div>
+    </div>
+    <div class="header-actions">
+      <label class="button">Open calibration<input id="open" type="file" accept=".json,application/json"></label>
+      <button id="save">Save calibration</button>
+      <button id="export" class="primary">Export projector PNG</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <section class="workarea" aria-labelledby="wall-heading">
+      <div class="wall-heading">
+        <div><h1 id="wall-heading">Wall preview</h1><span id="wall-size"></span></div>
+        <div class="toolbar">
+          <button id="undo">Undo</button><button id="redo">Redo</button>
+          <label class="compact">View
+            <select id="view"><option value="combined">Combined</option><option value="solo">Selected only</option></select>
+          </label>
+          <label class="check"><input id="show-guides" type="checkbox" checked> Guides</label>
+        </div>
+      </div>
+      <div class="wall-deck">
+        <div class="surface">
+          <canvas id="wall" role="img" aria-label="Wall pixel preview"></canvas>
+          <canvas id="guides" aria-label="Drag the selected projector's corners or occlusion vertices"></canvas>
+        </div>
+      </div>
+      <div class="wall-footer"><span id="message" role="status" aria-live="polite"></span><span>Wall coordinates · px</span></div>
+      <nav class="analysis-actions" aria-label="Projection checks">
+        <button id="coverage-check">Check wall coverage</button>
+        <button id="compare-calibration">Compare calibrations</button>
+        <button id="test-pattern">Create test pattern</button>
+        <button id="installation-check">Installation checks</button>
+        <button id="wall-targets">Lay out wall marks</button>
+        <button id="rehearsal">Rehearse playback</button>
+      </nav>
+      <div class="proofs">
+        <section class="card device-card" aria-labelledby="device-heading">
+          <div class="card-heading"><h2 id="device-heading">Projector output</h2><span id="device-size"></span></div>
+          <canvas id="device" role="img" aria-label="Selected projector raster"></canvas>
+        </section>
+        <section class="card artwork" aria-labelledby="source-heading">
+          <div class="card-heading"><h2 id="source-heading">Source artwork</h2></div>
+          <strong id="source-name">Orbits · exhibition sample</strong>
+          <p id="source-size"></p>
+          <div class="row">
+            <label class="button">Replace image<input id="image" type="file" accept="image/png,image/jpeg,image/webp"></label>
+            <button id="demo-image">Use sample</button>
+          </div>
+        </section>
+      </div>
+    </section>
+    <aside class="inspector" aria-label="Calibration controls">
+      <div class="inspector-heading"><h2>Projectors</h2><button id="add-device">Add projector</button></div>
+      <div id="projectors" class="projector-list"></div>
+      <section class="settings" aria-labelledby="setup-heading">
+        <h2 id="setup-heading">Device setup</h2>
+        <label>Label<input type="text" id="device-name" maxlength="60"></label>
+        <div class="fields">
+          <label>Width <input id="device-width" type="number" min="1" max="1920" step="1"></label>
+          <label>Height <input id="device-height" type="number" min="1" max="1200" step="1"></label>
+        </div>
+        <div class="row spread">
+          <label class="check"><input id="device-enabled" type="checkbox"> Include in projection</label>
+          <button id="remove-device" class="quiet">Remove</button>
+        </div>
+      </section>
+      <section class="settings" aria-labelledby="blend-heading">
+        <h2 id="blend-heading">Edge blend</h2>
+        <div id="edges" class="fields">
+          <label>Left %<input type="number" id="left" min="0" max="50" step="any"></label>
+          <label>Right %<input type="number" id="right" min="0" max="50" step="any"></label>
+          <label>Top %<input type="number" id="top" min="0" max="50" step="any"></label>
+          <label>Bottom %<input type="number" id="bottom" min="0" max="50" step="any"></label>
+        </div>
+      </section>
+      <section class="settings" aria-labelledby="mask-heading">
+        <div class="inspector-heading"><h2 id="mask-heading">Control points</h2><button id="add-mask">Add occlusion</button></div>
+        <div class="row geometry-tools">
+          <label>Shape <select id="shape"></select></label>
+          <button id="remove-mask" class="quiet">Remove</button>
+        </div>
+        <label>Point <select id="point"></select></label>
+        <div class="fields">
+          <label>X <input id="point-x" type="number" step="any" min="0"></label>
+          <label>Y <input id="point-y" type="number" step="any" min="0"></label>
+        </div>
+      </section>
+    </aside>
+  </main>
+  <dialog id="production-tool" class="production-tool" aria-label="Projection tools"></dialog>
+</body>
+</html>
