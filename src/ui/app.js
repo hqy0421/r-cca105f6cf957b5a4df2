@@ -1,4 +1,5 @@
 import { createEditor, makeMask, pointList } from "../edit/session.js";
+import { takeOver } from "../edit/takeover.js";
 import { demoImage, openImage } from "../media/images.js";
 import { exportDevice, saveCalibration } from "../output/download.js";
 import { demoProject, EDGE_NAMES, readCalibration } from "../project/project.js";
@@ -141,6 +142,15 @@ function refresh() {
   byId("redo").disabled = !editor.canRedo;
   byId("add-device").disabled = project.devices.length >= 6;
   byId("remove-device").disabled = project.devices.length <= 1;
+  const spareSelect = byId("takeover-spare");
+  const others = project.devices.filter((item) => item.id !== deviceId);
+  options(spareSelect, others.map((item) => [item.id, item.name]),
+    others.some((item) => item.id === spareSelect.value) ? spareSelect.value : others[0]?.id ?? "");
+  const chosenSpare = others.find((item) => item.id === spareSelect.value);
+  const wouldOverflow = Boolean(chosenSpare)
+    && device.masks.length + chosenSpare.masks.length > 16;
+  byId("takeover").disabled = others.length === 0 || wouldOverflow;
+  spareSelect.disabled = others.length === 0;
   byId("add-mask").disabled = device.masks.length >= 16;
   byId("remove-mask").disabled = !maskId;
   schedulePaint();
@@ -302,6 +312,16 @@ byId("add-device").addEventListener("click", () => {
 byId("remove-device").addEventListener("click", () => {
   change((project) => { project.devices = project.devices.filter((device) => device.id !== deviceId); });
 });
+byId("takeover").addEventListener("click", () => {
+  const spareId = byId("takeover-spare").value;
+  if (change((project) => takeOver(project, deviceId, spareId))) {
+    deviceId = spareId;
+    maskId = null;
+    pointIndex = 0;
+    refresh();
+  }
+});
+byId("takeover-spare").addEventListener("change", () => refresh());
 for (const action of ["undo", "redo"]) {
   byId(action).addEventListener("click", () => { editor[action](); notify(); refresh(); });
 }

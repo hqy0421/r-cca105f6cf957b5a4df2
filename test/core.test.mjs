@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { contains, homography, inverse, isPolygon, map } from "../src/geometry/plane.js";
 import { createEditor, makeMask, pointList } from "../src/edit/session.js";
+import { takeOver } from "../src/edit/takeover.js";
 import { demoProject, readCalibration, validate, writeCalibration } from "../src/project/project.js";
 import { devicePixels, wallPixels } from "../src/render/pixels.js";
 
@@ -109,4 +110,78 @@ test("device raster evaluates native pixel centers and emits opaque black under 
   assert.deepEqual(pixel(raster, 0, 0), [0, 0, 0, 255]);
   assert.deepEqual(pixel(raster, 0, 1), [25, 50, 100, 255]);
   assert.deepEqual(pixel(raster, 1, 0), [13, 25, 50, 255]);
+});
+
+test("a failover parks the failed projector while the spare keeps its own geometry", () => {
+  const project = demoProject();
+  const [west, east] = project.devices;
+  const westQuad = structuredClone(west.quad);
+  const westFade = structuredClone(west.fade);
+  const eastQuad = structuredClone(east.quad);
+  const [eastWidth, eastHeight] = [east.width, east.height];
+  const stand = structuredClone(west.masks[0]);
+
+  takeOver(project, "west", "east");
+
+  assert.equal(west.enabled, false);
+  assert.equal(east.enabled, true);
+  assert.deepEqual(east.quad, eastQuad, "the spare keeps its own four corners");
+  assert.equal(east.width, eastWidth);
+  assert.equal(east.height, eastHeight);
+  assert.deepEqual(east.fade, westFade, "the spare takes over the edge fades");
+  assert.deepEqual(west.quad, westQuad, "the failed projector keeps its calibration in the album");
+  assert.deepEqual(west.fade, westFade);
+  assert.deepEqual(west.masks, [stand]);
+  const adopted = east.masks.find((mask) => mask.id === "stand");
+  assert.deepEqual(adopted.points, stand.points, "the wall occlusion travels with the handover");
+  assert.ok(validate(project), "the resulting calibration still validates and serializes");
+});
+
+test("the spare keeps its own occlusion so both masks block light, with ids de-duplicated", () => {
+  const project = fixture();
+  project.devices[0].masks = [{ id: "shared", points: points([[0, 0], [1, 0], [1, 1], [0, 1]]) }];
+  project.devices[1].masks = [
+    { id: "shared", points: points([[3, 1], [4, 1], [4, 2], [3, 2]]) },
+    { id: "kept", points: points([[2, 1], [3, 1], [3, 2], [2, 2]]) },
+  ];
+  takeOver(project, "a", "b");
+  const spare = project.devices[1];
+  assert.deepEqual(spare.masks.map((mask) => mask.id).sort(), ["kept", "shared", "shared-1"]);
+  const black = (x, y) => pixel(devicePixels(project, source, spare), x, y).slice(0, 3).every((c) => c === 0);
+  assert.ok(black(3, 0), "the inherited mask blacks out the spare raster there");
+  assert.ok(black(2, 1), "the spare's own mask still blacks out its raster");
+  assert.throws(() => takeOver(fixture(), "a", "a"), /differ/);
+  assert.throws(() => takeOver(fixture(), "a", "missing"), /two projectors/);
+});
+
+test("a failover is one undoable edit and survives a save/reopen round-trip", () => {
+  const editor = createEditor(demoProject());
+  const before = structuredClone(editor.project);
+  editor.change((project) => takeOver(project, "west", "east"));
+  const parked = editor.project.devices.find((device) => device.id === "west");
+  const spare = editor.project.devices.find((device) => device.id === "east");
+  assert.equal(parked.enabled, false);
+  assert.equal(spare.fade.right, 0.29);
+  assert.equal(spare.masks.length, 1);
+
+  editor.undo();
+  assert.deepEqual(editor.project, before, "a single undo restores the pre-failover state");
+
+  editor.redo();
+  const reopened = readCalibration(writeCalibration(editor.project));
+  const reopenedParked = reopened.devices.find((device) => device.id === "west");
+  const reopenedSpare = reopened.devices.find((device) => device.id === "east");
+  assert.equal(reopenedParked.enabled, false);
+  assert.equal(reopenedSpare.masks.length, 1);
+
+  const artwork = source;
+  const parkedRaster = devicePixels(reopened, artwork, reopenedParked);
+  assert.ok(parkedRaster.data.slice(0, 3).every((value) => value === 0),
+    "the failed projector's PNG stays in the album but outputs opaque black");
+  const spareRaster = devicePixels(reopened, artwork, reopenedSpare);
+  assert.deepEqual([spareRaster.width, spareRaster.height], [reopenedSpare.width, reopenedSpare.height],
+    "the standby PNG keeps its native raster size");
+  const combined = wallPixels(reopened, artwork);
+  assert.ok([...combined.data].some((value, index) => index % 4 < 3 && value > 0),
+    "the reopened rehearsal wall still receives light through the standby projector");
 });

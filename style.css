@@ -70,6 +70,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .settings .check, .check { display: inline-flex; align-items: center; gap: .35rem; }
 .geometry-tools { align-items: end; }
 .geometry-tools label { flex: 1; }
+.failover { display: grid; gap: .4rem; margin-top: .35rem; }
+.failover button { width: 100%; }
 .compact { color: var(--muted); }
 .analysis-actions {
   display: flex;
